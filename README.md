@@ -19,6 +19,21 @@ The system includes a full pipeline for:
 - `docs/`: Assignment reports and project documentation.
 - `notebooks/`: Jupyter notebooks for experimentation.
 
+## Data
+
+The dataset used in this project (Cougar faces vs. bodies) is **not included** in this repository to keep it lightweight.
+
+To run the classification, you will need to:
+1.  Source your own Cougar image dataset (e.g., from [Caltech101](https://data.caltech.edu/records/mz-97-90) or similar).
+2.  Organize it within the project root as follows:
+    ```text
+    data/
+    └── caltech_cougar/
+        ├── cougar_face/
+        └── cougar_body/
+    ```
+3.  Ensure the `data/` folder is listed in your `.gitignore` if you plan to fork this repo.
+
 ## Setup & Usage
 
 1.  **Installation**:
