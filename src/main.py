@@ -27,8 +27,8 @@ def train_test_split_scratch(X, y, test_size=0.2):
     return X[train_idx], X[test_idx], y[train_idx], y[test_idx]
 
 def load_data():
-    face_matrix = img_utils.process_folder_to_matrix("caltech_cougar/cougar_face")
-    body_matrix = img_utils.process_folder_to_matrix("caltech_cougar/cougar_body")
+    face_matrix = img_utils.process_folder_to_matrix("data/caltech_cougar/cougar_face")
+    body_matrix = img_utils.process_folder_to_matrix("data/caltech_cougar/cougar_body")
 
     X_raw = np.vstack((face_matrix, body_matrix))
     y = np.array([1] * len(face_matrix) + [-1] * len(body_matrix))
@@ -45,9 +45,11 @@ def load_data():
     return X_train, X_test, y_train, y_test
 
 class DualSVM:
-    def __init__(self, C=5.0, kernel='linear'):
+    def __init__(self, C=5.0, kernel='linear', gamma=None, degree=2):
         self.C = float(C)
         self.kernel = kernel
+        self.gamma = gamma
+        self.degree = degree
         self.alphas = None
         self.support_vectors = None
         self.support_vector_labels = None
@@ -57,11 +59,28 @@ class DualSVM:
         """Vectorized kernel computation."""
         if self.kernel == 'linear':
             return np.dot(X1, X2.T)
+        
+        elif self.kernel == 'polynomial':
+            # Formula: (gamma * <X1, X2> + 1) ** degree
+            return (self.gamma * np.dot(X1, X2.T) + 1) ** self.degree
+
+        elif self.kernel == 'RBF':
+            # Formula: exp(-gamma * ||X1 - X2||^2)
+            # Using the expansion: ||a-b||^2 = ||a||^2 + ||b||^2 - 2<a,b>
+            X1_sq = np.sum(X1**2, axis=1).reshape(-1, 1)
+            X2_sq = np.sum(X2**2, axis=1).reshape(1, -1)
+            sq_dists = X1_sq + X2_sq - 2 * np.dot(X1, X2.T)
+            return np.exp(-self.gamma * sq_dists)
+        
         return np.dot(X1, X2.T)
 
     def fit(self, X, y):
         n_samples, n_features = X.shape
         y = y.astype(float).reshape(-1, 1)
+
+        # Set default gamma if not provided
+        if self.gamma is None:
+            self.gamma = 1 / n_features
 
         # 1. Vectorized Gram Matrix (P)
         # Replacing the nested loop for massive speed gains
@@ -116,31 +135,32 @@ def get_metrics(y_true, y_pred):
     return accuracy, conf_matrix
 
 def __main__():
-    # Linear Kernel
-    print("Dual SVM with linear kernel (from Scratch)")
+    print("Dual SVM Kernel Comparisons (from Scratch)")
     Xtrain, Xtest, ytrain, ytest = load_data()
 
-    # Train the SVM (labels: -1 for body, +1 for face)
-    linear_svm = DualSVM()
-    linear_svm.fit(Xtrain, ytrain)
-
-    # Make predictions and calculate accuracy (fraction of correct predictions)
-    train_pred = linear_svm.predict(Xtrain)
-    test_pred = linear_svm.predict(Xtest)
-
-    acc, cm = get_metrics(ytrain, train_pred)
-    print(f"Accuracy on Training Set: {acc:.2%}")
-    print("Confusion Matrix:")
-    print(f"                Predicted Body  Predicted Face")
-    print(f"Actual Body:    {cm[0,0]}             {cm[0,1]}")
-    print(f"Actual Face:    {cm[1,0]}             {cm[1,1]}")
+    kernels = ['polynomial', 'RBF']
     
-    acc, cm = get_metrics(ytest, test_pred)
-    print(f"Accuracy on Test Set: {acc:.2%}")
-    print("Confusion Matrix:")
-    print(f"                Predicted Body  Predicted Face")
-    print(f"Actual Body:    {cm[0,0]}             {cm[0,1]}")
-    print(f"Actual Face:    {cm[1,0]}             {cm[1,1]}")
+    for k_type in kernels:
+        print(f"\n--- Training with {k_type.upper()} kernel ---")
+        
+        # Train the SVM
+        svm = DualSVM(kernel=k_type)
+        svm.fit(Xtrain, ytrain)
+
+        # Make predictions
+        train_pred = svm.predict(Xtrain)
+        test_pred = svm.predict(Xtest)
+
+        # Calculate metrics
+        train_acc, _ = get_metrics(ytrain, train_pred)
+        test_acc, cm = get_metrics(ytest, test_pred)
+
+        print(f"Accuracy on Training Set: {train_acc:.2%}")
+        print(f"Accuracy on Test Set: {test_acc:.2%}")
+        print("Confusion Matrix (Test Set):")
+        print(f"                Predicted Body  Predicted Face")
+        print(f"Actual Body:    {cm[0,0]}             {cm[0,1]}")
+        print(f"Actual Face:    {cm[1,0]}             {cm[1,1]}")
 
 if __name__ == "__main__":
     __main__()

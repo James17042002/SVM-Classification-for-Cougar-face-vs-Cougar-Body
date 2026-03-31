@@ -18,3 +18,4 @@ Thumbs.db
 
 # Data (optional, but good to exclude large binaries)
 caltech_cougar.zip
+data/
